@@ -1,0 +1,17 @@
+services:
+  nardy-server:
+    build: .
+    container_name: nardy-server
+    restart: unless-stopped
+    environment:
+      - PORT=8080
+    # Публикуем только на localhost — наружу не открываем.
+    # Nginx на хосте проксирует /nardy/ws на 127.0.0.1:8103.
+    ports:
+      - "127.0.0.1:8103:8080"
+    networks:
+      - nardy-net
+
+networks:
+  nardy-net:
+    driver: bridge
