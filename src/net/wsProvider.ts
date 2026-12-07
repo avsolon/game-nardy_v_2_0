@@ -1,4 +1,4 @@
-import type { Color } from '../game/types';
+import type { Color, Variant } from '../game/types';
 import { OnlineMatch, type MatchKind, type OnlineProvider } from './match';
 import { cleanName, createRawLink, OnlineError, PROTOCOL_VERSION, type OnlineErrorCode, type PeerMessage } from './protocol';
 
@@ -10,7 +10,7 @@ import { cleanName, createRawLink, OnlineError, PROTOCOL_VERSION, type OnlineErr
 type ServerMsg =
   | { op: 'queued' }
   | { op: 'room'; code: string }
-  | { op: 'matched'; role: 'host' | 'guest'; opponentName: string; hostColor: Color; code?: string }
+  | { op: 'matched'; role: 'host' | 'guest'; opponentName: string; hostColor: Color; code?: string; variant?: Variant }
   | { op: 'relay'; msg: PeerMessage }
   | { op: 'partner-left' }
   | { op: 'error'; code: OnlineErrorCode };
@@ -20,6 +20,7 @@ interface RunOpts {
   kind: MatchKind;
   signal: AbortSignal;
   code?: string;
+  variant: Variant;
   onRoom?: (code: string) => void;
   onStatus?: (s: 'connecting' | 'waiting') => void;
 }
@@ -76,7 +77,7 @@ export function createWsProvider(url: string): OnlineProvider {
       o.onStatus?.('connecting');
       ws.onopen = () => {
         clearTimeout(openTimer);
-        ws.send(JSON.stringify({ ...request, name: o.name, v: PROTOCOL_VERSION }));
+        ws.send(JSON.stringify({ ...request, name: o.name, v: PROTOCOL_VERSION, variant: o.variant }));
       };
       ws.onmessage = (ev) => {
         let m: ServerMsg;
@@ -107,6 +108,7 @@ export function createWsProvider(url: string): OnlineProvider {
                 opponentName: cleanName(m.opponentName),
                 hostColor: m.hostColor,
                 via: 'server',
+                variant: m.variant ?? o.variant,
               }),
             );
             break;
@@ -130,8 +132,8 @@ export function createWsProvider(url: string): OnlineProvider {
 
   return {
     via: 'server',
-    quickMatch: ({ name, signal, onStatus }) => run({ op: 'quick' }, { name, kind: 'quick', signal, onStatus }),
-    createRoom: ({ name, signal, code, onRoom }) => run({ op: 'create', code }, { name, kind: 'room', signal, onRoom }),
-    joinRoom: ({ name, code, signal }) => run({ op: 'join', code }, { name, kind: 'room', signal, code }),
+    quickMatch: ({ name, signal, onStatus, variant }) => run({ op: 'quick' }, { name, kind: 'quick', signal, onStatus, variant }),
+    createRoom: ({ name, signal, code, onRoom, variant }) => run({ op: 'create', code }, { name, kind: 'room', signal, onRoom, variant }),
+    joinRoom: ({ name, code, signal, variant }) => run({ op: 'join', code }, { name, kind: 'room', signal, code, variant }),
   };
 }

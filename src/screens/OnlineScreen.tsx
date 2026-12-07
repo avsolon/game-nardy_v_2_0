@@ -6,6 +6,7 @@ import { Button, TopBar } from '../components/ui';
 import type { OnlineMatch } from '../net/match';
 import { buildInviteLink, canNativeShare, copyText, getOnlineProvider, shareInvite } from '../net/online';
 import { isValidCode, normalizeCode, OnlineError, type OnlineErrorCode } from '../net/protocol';
+import type { Variant } from '../game/types';
 import { ysdk } from '../sdk/yandex';
 import { useProgress } from '../store/progress';
 import { cn } from '../utils/cn';
@@ -64,6 +65,7 @@ export default function OnlineScreen({ onBack, onMatch, initialCode }: Props) {
   const progress = useProgress();
   const [view, setView] = useState<View>({ k: 'home' });
   const [code, setCode] = useState(initialCode ?? '');
+  const [variant, setVariant] = useState<Variant>('long');
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const abortRef = useRef<AbortController | null>(null);
@@ -123,6 +125,7 @@ export default function OnlineScreen({ onBack, onMatch, initialCode }: Props) {
         getOnlineProvider().quickMatch({
           name,
           signal,
+          variant,
           onStatus: (phase) => setView((v) => (v.k === 'quick' ? { ...v, phase } : v)),
         }),
       startQuick,
@@ -136,6 +139,7 @@ export default function OnlineScreen({ onBack, onMatch, initialCode }: Props) {
         getOnlineProvider().createRoom({
           name,
           signal,
+          variant,
           code: lastRoomCode.current ?? undefined,
           onRoom: (c) => {
             lastRoomCode.current = c;
@@ -152,7 +156,7 @@ export default function OnlineScreen({ onBack, onMatch, initialCode }: Props) {
       return;
     }
     setView({ k: 'join', code: c });
-    void run((signal) => getOnlineProvider().joinRoom({ name, code: c, signal }), () => startJoin(c));
+    void run((signal) => getOnlineProvider().joinRoom({ name, code: c, signal, variant }), () => startJoin(c));
   };
 
   const cancel = () => {
@@ -272,7 +276,33 @@ export default function OnlineScreen({ onBack, onMatch, initialCode }: Props) {
                   </Button>
                 </div>
               </div>
-              <p className="text-[11px] opacity-45 text-center">{via === 'server' ? t.net.viaServer : t.net.viaP2P}</p>
+              <div className="panel p-4 w-full">
+                <div className="font-bold text-lg leading-tight mb-3">{t.net.selectVariant}</div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { sfx.click(); setVariant('long'); }}
+                    className={cn('flex-1 py-2 rounded-lg border transition-colors text-sm font-medium', variant === 'long' ? 'bg-gold/20 border-gold/50 text-gold' : 'bg-white/5 border-white/10 text-white/80')}
+                  >
+                    {t.net.variantLong}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { sfx.click(); setVariant('short'); }}
+                    className={cn('flex-1 py-2 rounded-lg border transition-colors text-sm font-medium', variant === 'short' ? 'bg-gold/20 border-gold/50 text-gold' : 'bg-white/5 border-white/10 text-white/80')}
+                  >
+                    {t.net.variantShort}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { sfx.click(); setVariant('sprint'); }}
+                    className={cn('flex-1 py-2 rounded-lg border transition-colors text-sm font-medium', variant === 'sprint' ? 'bg-gold/20 border-gold/50 text-gold' : 'bg-white/5 border-white/10 text-white/80')}
+                  >
+                    {t.net.variantSprint}
+                  </button>
+                </div>
+                <p className="text-[11px] opacity-45 text-center">{via === 'server' ? t.net.viaServer : t.net.viaP2P}</p>
+              </div>
             </div>
           )}
 

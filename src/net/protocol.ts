@@ -1,4 +1,4 @@
-import type { Color, GameAction, GameState } from '../game/types';
+import type { Color, GameAction, GameState, Variant } from '../game/types';
 
 /** Bump when the wire format changes – peers with another version refuse to play. */
 export const PROTOCOL_VERSION = 2;
@@ -67,8 +67,8 @@ export class OnlineError extends Error {
 // ---------------------------------------------------------------- messages
 /** Messages exchanged between the two clients (P2P data channel or relayed by the server). */
 export type PeerMessage =
-  | { t: 'hello'; v: number; name: string }
-  | { t: 'welcome'; v: number; name: string; hostColor: Color; gid: number }
+  | { t: 'hello'; v: number; name: string; variant: Variant }
+  | { t: 'welcome'; v: number; name: string; hostColor: Color; gid: number; variant: Variant }
   | { t: 'busy'; reason: 'full' | 'version' }
   | { t: 'action'; gid: number; seq: number; action: GameAction; h: string }
   | { t: 'sync-req'; gid: number }

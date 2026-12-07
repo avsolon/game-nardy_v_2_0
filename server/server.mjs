@@ -22,9 +22,9 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_TTL_MS = 30 * 60 * 1000;
 const MAX_MSG_PER_10S = 200;
 
-/** Waiting players for a random match – Set keeps insertion order (FIFO). */
+/** Waiting players for a random match – Set keeps insertion order (FIFO). Entries: { ws, variant } */
 const queue = new Set();
-/** code -> { host, created } */
+/** code -> { host, variant, created } */
 const rooms = new Map();
 
 const http = createServer((_req, res) => {
@@ -55,8 +55,9 @@ function pair(host, guest, code = null) {
   host.partner = guest;
   guest.partner = host;
   const hostColor = Math.random() < 0.5 ? 'white' : 'black';
-  send(host, { op: 'matched', role: 'host', opponentName: guest.name, hostColor, code });
-  send(guest, { op: 'matched', role: 'guest', opponentName: host.name, hostColor, code });
+  const variant = host.variant ?? guest.variant ?? 'long';
+  send(host, { op: 'matched', role: 'host', opponentName: guest.name, hostColor, code, variant });
+  send(guest, { op: 'matched', role: 'guest', opponentName: host.name, hostColor, code, variant });
 }
 
 /** Remove the socket from queue/rooms and tell its partner. */
@@ -104,6 +105,7 @@ wss.on('connection', (ws) => {
         if (m.v !== PROTOCOL_VERSION) return send(ws, { op: 'error', code: 'version' });
         if (ws.partner) return;
         ws.name = cleanName(m.name);
+        ws.variant = m.variant ?? 'long';
         // take the oldest waiting player
         for (const other of queue) {
           queue.delete(other);
@@ -116,10 +118,11 @@ wss.on('connection', (ws) => {
         if (m.v !== PROTOCOL_VERSION) return send(ws, { op: 'error', code: 'version' });
         if (ws.partner) return;
         ws.name = cleanName(m.name);
+        ws.variant = m.variant ?? 'long';
         const wanted = typeof m.code === 'string' && /^[A-Z0-9]{3}$/.test(m.code) && !rooms.has(m.code) ? m.code : null;
         const code = wanted ?? genCode();
         if (!code) return send(ws, { op: 'error', code: 'network' });
-        rooms.set(code, { host: ws, created: Date.now() });
+        rooms.set(code, { host: ws, variant: ws.variant, created: Date.now() });
         ws.roomCode = code;
         return send(ws, { op: 'room', code });
       }
@@ -132,6 +135,7 @@ wss.on('connection', (ws) => {
         rooms.delete(code);
         r.host.roomCode = null;
         ws.name = cleanName(m.name);
+        ws.variant = r.variant;
         return pair(r.host, ws, code);
       }
       case 'relay':

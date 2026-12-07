@@ -1,5 +1,5 @@
 import Peer, { type DataConnection } from 'peerjs';
-import type { Color } from '../game/types';
+import type { Color, Variant } from '../game/types';
 import { OnlineMatch, type MatchKind, type OnlineProvider } from './match';
 import { cleanName, createRawLink, generateRoomCode, OnlineError, PROTOCOL_VERSION, type PeerMessage, type RawLink } from './protocol';
 
@@ -156,6 +156,7 @@ interface HostOpts {
   kind: MatchKind;
   code: string | null;
   signal: AbortSignal;
+  variant: Variant;
   /** rooms survive signalling hiccups (reconnect); the queue slot is simply re-entered */
   persistent: boolean;
 }
@@ -197,7 +198,7 @@ function hostMatch(peer: Peer, o: HostOpts): Promise<OnlineMatch> {
         conn.off('data', onData);
         if (dropTimer) clearTimeout(dropTimer);
         const hostColor: Color = Math.random() < 0.5 ? 'white' : 'black';
-        void conn.send({ t: 'welcome', v: PROTOCOL_VERSION, name: o.name, hostColor, gid: 1 } satisfies PeerMessage);
+        void conn.send({ t: 'welcome', v: PROTOCOL_VERSION, name: o.name, hostColor, gid: 1, variant: o.variant } satisfies PeerMessage);
         finish();
         // free the public id (queue slot / room code) – the data channel stays open
         try {
@@ -216,6 +217,7 @@ function hostMatch(peer: Peer, o: HostOpts): Promise<OnlineMatch> {
             opponentName: cleanName(d.name),
             hostColor,
             via: 'p2p',
+            variant: o.variant,
           }),
         );
       };
@@ -255,7 +257,7 @@ function hostMatch(peer: Peer, o: HostOpts): Promise<OnlineMatch> {
   });
 }
 
-function guestHandshake(conn: DataConnection, me: Peer, o: { name: string; kind: MatchKind; code: string | null; signal: AbortSignal }) {
+function guestHandshake(conn: DataConnection, me: Peer, o: { name: string; kind: MatchKind; code: string | null; signal: AbortSignal; variant: Variant }) {
   return new Promise<OnlineMatch>((resolve, reject) => {
     let done = false;
     const onData = (d: unknown) => {
@@ -274,6 +276,7 @@ function guestHandshake(conn: DataConnection, me: Peer, o: { name: string; kind:
             opponentName: cleanName(d.name),
             hostColor: d.hostColor,
             via: 'p2p',
+            variant: d.variant ?? o.variant,
           }),
         );
       } else if (d.t === 'busy') fail(new OnlineError(d.reason === 'version' ? 'version' : 'full'));
@@ -301,7 +304,7 @@ function guestHandshake(conn: DataConnection, me: Peer, o: { name: string; kind:
     conn.on('data', onData);
     conn.on('close', onClose);
     o.signal.addEventListener('abort', onAbort, { once: true });
-    void conn.send({ t: 'hello', v: PROTOCOL_VERSION, name: o.name } satisfies PeerMessage);
+    void conn.send({ t: 'hello', v: PROTOCOL_VERSION, name: o.name, variant: o.variant } satisfies PeerMessage);
   });
 }
 
@@ -309,7 +312,7 @@ export function createPeerProvider(): OnlineProvider {
   return {
     via: 'p2p',
 
-    async quickMatch({ name, signal, onStatus }) {
+    async quickMatch({ name, signal, onStatus, variant }) {
       for (;;) {
         if (signal.aborted) throw new OnlineError('aborted');
         onStatus?.('connecting');
@@ -323,7 +326,7 @@ export function createPeerProvider(): OnlineProvider {
         if (host) {
           onStatus?.('waiting');
           try {
-            return await hostMatch(host, { name, kind: 'quick', code: null, signal, persistent: false });
+            return await hostMatch(host, { name, kind: 'quick', code: null, signal, variant, persistent: false });
           } catch (e) {
             if (e instanceof OnlineError && e.code === 'retry') continue;
             throw toOnlineError(e);
@@ -338,7 +341,7 @@ export function createPeerProvider(): OnlineProvider {
         }
         try {
           const conn = await connectTo(me, QUEUE_ID, signal, 9000);
-          return await guestHandshake(conn, me, { name, kind: 'quick', code: null, signal });
+          return await guestHandshake(conn, me, { name, kind: 'quick', code: null, signal, variant });
         } catch (e) {
           me.destroy();
           if (e instanceof OnlineError && e.code === 'aborted') throw e;
@@ -348,7 +351,7 @@ export function createPeerProvider(): OnlineProvider {
       }
     },
 
-    async createRoom({ name, signal, code, onRoom }) {
+    async createRoom({ name, signal, code, onRoom, variant }) {
       let preferred = code ?? null;
       for (let attempt = 0; attempt < 8; attempt++) {
         const c = preferred ?? generateRoomCode();
@@ -361,12 +364,12 @@ export function createPeerProvider(): OnlineProvider {
           throw toOnlineError(e);
         }
         onRoom(c);
-        return hostMatch(host, { name, kind: 'room', code: c, signal, persistent: true });
+        return hostMatch(host, { name, kind: 'room', code: c, signal, variant, persistent: true });
       }
       throw new OnlineError('network');
     },
 
-    async joinRoom({ name, code, signal }) {
+    async joinRoom({ name, code, signal, variant }) {
       let me: Peer;
       try {
         me = await openPeer(randomPeerId(), signal);
@@ -375,7 +378,7 @@ export function createPeerProvider(): OnlineProvider {
       }
       try {
         const conn = await connectTo(me, roomPeerId(code), signal, 12000);
-        return await guestHandshake(conn, me, { name, kind: 'room', code, signal });
+        return await guestHandshake(conn, me, { name, kind: 'room', code, signal, variant });
       } catch (e) {
         me.destroy();
         throw toOnlineError(e);

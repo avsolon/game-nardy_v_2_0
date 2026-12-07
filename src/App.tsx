@@ -106,7 +106,7 @@ export default function App() {
     if (!match) return;
     // rematch agreed by both players → next game with swapped colors
     const unsubNewGame = match.onNewGame((gid) => {
-      setConfig({ mode: 'online', humanColor: match.myColor, difficulty: progressStore.get().settings.difficulty, variant: 'long', match, gid });
+      setConfig({ mode: 'online', humanColor: match.myColor, difficulty: progressStore.get().settings.difficulty, variant: match.variant, match, gid });
       setGameKey((k) => k + 1);
       setScreen('game');
     });
@@ -148,7 +148,7 @@ export default function App() {
   const startOnline = (m: OnlineMatch) => {
     setInviteCode(null);
     setMatch(m);
-    startGame({ mode: 'online', humanColor: m.myColor, difficulty: progress.settings.difficulty, variant: 'long', match: m, gid: m.gid });
+    startGame({ mode: 'online', humanColor: m.myColor, difficulty: progress.settings.difficulty, variant: m.variant, match: m, gid: m.gid });
   };
 
   const exitGame = () => {

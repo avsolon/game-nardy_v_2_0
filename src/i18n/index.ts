@@ -57,6 +57,10 @@ const ru = {
   net: {
     title: 'Игра по сети',
     onlyLong: 'Онлайн-матчи сейчас доступны для длинных нард.',
+    selectVariant: 'Выберите вариант игры',
+    variantLong: 'Длинные',
+    variantShort: 'Короткие',
+    variantSprint: 'Спринт',
     quickMatch: 'Случайный соперник',
     quickMatchDesc: 'Подберём игрока из очереди ожидания',
     createRoom: 'Создать комнату',
@@ -267,6 +271,10 @@ const en: typeof ru = {
   net: {
     title: 'Online game',
     onlyLong: 'Online matches currently support Long Nardy only.',
+    selectVariant: 'Select game variant',
+    variantLong: 'Long',
+    variantShort: 'Short',
+    variantSprint: 'Sprint',
     quickMatch: 'Random opponent',
     quickMatchDesc: 'We will match you with a waiting player',
     createRoom: 'Create room',

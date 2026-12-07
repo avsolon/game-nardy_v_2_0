@@ -1,5 +1,5 @@
 import { opponent } from '../game/rules';
-import type { Color } from '../game/types';
+import type { Color, Variant } from '../game/types';
 import type { PeerMessage, RawLink } from './protocol';
 import type { SessionNetMessage, Transport } from './transport';
 
@@ -17,14 +17,15 @@ export interface MatchInit {
   opponentName: string;
   hostColor: Color;
   via: MatchVia;
+  variant: Variant;
 }
 
 /** Matchmaking backend. Implemented by the P2P (PeerJS) and WebSocket-server providers. */
 export interface OnlineProvider {
   readonly via: MatchVia;
-  quickMatch(o: { name: string; signal: AbortSignal; onStatus?: (s: 'connecting' | 'waiting') => void }): Promise<OnlineMatch>;
-  createRoom(o: { name: string; signal: AbortSignal; code?: string; onRoom: (code: string) => void }): Promise<OnlineMatch>;
-  joinRoom(o: { name: string; code: string; signal: AbortSignal }): Promise<OnlineMatch>;
+  quickMatch(o: { name: string; signal: AbortSignal; variant: Variant; onStatus?: (s: 'connecting' | 'waiting') => void }): Promise<OnlineMatch>;
+  createRoom(o: { name: string; signal: AbortSignal; variant: Variant; code?: string; onRoom: (code: string) => void }): Promise<OnlineMatch>;
+  joinRoom(o: { name: string; code: string; signal: AbortSignal; variant: Variant }): Promise<OnlineMatch>;
 }
 
 const PING_EVERY = 2000;
@@ -43,6 +44,7 @@ export class OnlineMatch {
   readonly myName: string;
   readonly opponentName: string;
   readonly via: MatchVia;
+  readonly variant: Variant;
   hostColor: Color;
   gid = 1;
   status: LinkStatus = 'online';
@@ -71,6 +73,7 @@ export class OnlineMatch {
     this.opponentName = init.opponentName;
     this.hostColor = init.hostColor;
     this.via = init.via;
+    this.variant = init.variant;
     this.unsubs.push(this.link.onMessage(this.handle));
     this.unsubs.push(this.link.onClose(() => this.markLost()));
     this.timer = setInterval(this.tick, PING_EVERY);
