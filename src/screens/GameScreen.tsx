@@ -293,12 +293,19 @@ export default function GameScreen({ config, portrait, onExit, onRestart }: Prop
   const doMoves = useCallback(
     (moves: Move[]) => {
       setSelected(null);
-      if (!moves.length || !session.humanMove(moves[0]) || moves.length < 2) return;
+      if (!moves.length || !session.humanMove(moves[0])) return;
+      if (moves.length < 2) return;
       setExecutingPlan(true);
-      session.schedule(() => {
-        session.humanMove(moves[1]);
-        setExecutingPlan(false);
-      }, 420);
+      let delay = 420;
+      for (let i = 1; i < moves.length; i++) {
+        const move = moves[i];
+        const isLast = i === moves.length - 1;
+        session.schedule(() => {
+          session.humanMove(move);
+          if (isLast) setExecutingPlan(false);
+        }, delay);
+        delay += 420;
+      }
     },
     [session],
   );

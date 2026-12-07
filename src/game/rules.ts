@@ -323,42 +323,40 @@ export function analyzeTurn(
     if (withLarger.length) valid = withLarger;
   }
 
-  // Re-enumerate the first two steps using the cached max-depth evaluator.
-  // This keeps both die orders when one checker can use both dice in sequence.
+  // Re-enumerate move sequences up to maxUsed depth using the cached max-depth evaluator.
+  // For doubles this yields sequences of length 1..4 so the UI can hint all 4 moves at once.
   const sequences: Move[][] = [];
   const firstMap = new Map<string, Move>();
-  const firstTried = new Set<number>();
-  for (let i = 0; i < remaining.length; i++) {
-    const die = remaining[i];
-    if (firstTried.has(die)) continue;
-    firstTried.add(die);
-    for (const first of movesForDie(board, die, headMoves, ctx)) {
-      const afterFirst = applyMoveToBoard(board, first, ctx.color);
-      const afterFirstHead = headMoves + (first.from === HEAD[ctx.color] ? 1 : 0);
-      const remainingAfterFirst = remaining.slice();
-      remainingAfterFirst.splice(i, 1);
-      if (1 + maxFuture(afterFirst, remainingAfterFirst, afterFirstHead) !== maxUsed) continue;
 
-      sequences.push([first]);
-      firstMap.set(`${first.from}-${first.to}-${first.die}`, first);
-
-      if (maxUsed < 2) continue;
-      const secondTried = new Set<number>();
-      for (let j = 0; j < remainingAfterFirst.length; j++) {
-        const secondDie = remainingAfterFirst[j];
-        if (secondTried.has(secondDie)) continue;
-        secondTried.add(secondDie);
-        for (const second of movesForDie(afterFirst, secondDie, afterFirstHead, ctx)) {
-          const afterSecond = applyMoveToBoard(afterFirst, second, ctx.color);
-          const afterSecondHead = afterFirstHead + (second.from === HEAD[ctx.color] ? 1 : 0);
-          const remainingAfterSecond = remainingAfterFirst.slice();
-          remainingAfterSecond.splice(j, 1);
-          if (2 + maxFuture(afterSecond, remainingAfterSecond, afterSecondHead) !== maxUsed) continue;
-          sequences.push([first, second]);
-        }
+  const buildSequences = (
+    b: BoardState,
+    rem: number[],
+    hm: number,
+    path: Move[],
+    depth: number,
+  ) => {
+    if (depth > 0) sequences.push(path);
+    if (depth === maxUsed) return;
+    const tried = new Set<number>();
+    for (let i = 0; i < rem.length; i++) {
+      const die = rem[i];
+      if (tried.has(die)) continue;
+      tried.add(die);
+      const moves = movesForDie(b, die, hm, ctx);
+      for (const m of moves) {
+        const nb = applyMoveToBoard(b, m, ctx.color);
+        const nhm = hm + (m.from === HEAD[ctx.color] ? 1 : 0);
+        const nrem = rem.slice();
+        nrem.splice(i, 1);
+        const newPath = [...path, m];
+        if (depth + 1 + maxFuture(nb, nrem, nhm) !== maxUsed) continue;
+        if (depth === 0) firstMap.set(`${m.from}-${m.to}-${m.die}`, m);
+        buildSequences(nb, nrem, nhm, newPath, depth + 1);
       }
     }
-  }
+  };
+
+  buildSequences(board, remaining, headMoves, [], 0);
 
   if (maxUsed === 1 && remaining.length === 2 && remaining[0] !== remaining[1]) {
     const larger = Math.max(remaining[0], remaining[1]);
@@ -394,13 +392,25 @@ export function moveOptionsForChecker(analysis: TurnAnalysis, from: number | 'ba
     const first = sequence[0];
     if (!first || first.from !== from) continue;
 
+    // Одиночный ход одной костью
     const singleKey = `die:${first.to}:${first.die}`;
     options.set(singleKey, { to: first.to, kind: 'die', moves: [first] });
 
-    const second = sequence[1];
-    if (second && first.to !== 'off' && second.from === first.to) {
-      const sumKey = `sum:${second.to}:${first.die}+${second.die}`;
-      options.set(sumKey, { to: second.to, kind: 'sum', moves: [first, second] });
+    // Комбинированный ход: 2, 3 или 4 кости подряд одной фишкой (сумма)
+    for (let len = 2; len <= sequence.length; len++) {
+      const prefix = sequence.slice(0, len);
+      let valid = true;
+      for (let k = 1; k < len; k++) {
+        if (prefix[k].from !== prefix[k - 1].to || prefix[k - 1].to === 'off') {
+          valid = false;
+          break;
+        }
+      }
+      if (!valid) continue;
+      const last = prefix[len - 1];
+      const diceLabels = prefix.map((m) => m.die);
+      const sumKey = `sum:${last.to}:${diceLabels.join('+')}`;
+      options.set(sumKey, { to: last.to, kind: 'sum', moves: prefix });
     }
   }
   return Array.from(options.values()).sort((a, b) => {
