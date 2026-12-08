@@ -12,7 +12,7 @@ export const VARIANTS: Record<Variant, VariantConfig> = {
     piecesCount: 15,
     movement: 'long',
     // The long-nardy heads remain where they were in the existing layout.
-    initialPlacement: { white: [[12, 15]], black: [[24, 15]] },
+    initialPlacement: { white: [[24, 15]], black: [[12, 15]] },
   },
   short: {
     piecesCount: 15,

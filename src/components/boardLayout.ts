@@ -53,8 +53,8 @@ export function trayRect(color: Color, variant: Variant = 'long') {
     if (color === 'white') return { x: BW - FRAME - TRAY_W, y: Y1 - h, w: TRAY_W, h };
     return { x: BW - FRAME - TRAY_W, y: Y0, w: TRAY_W, h };
   }
-  if (color === 'white') return { x: FRAME, y: Y0, w: TRAY_W, h };
-  return { x: BW - FRAME - TRAY_W, y: Y1 - h, w: TRAY_W, h };
+  if (color === 'white') return { x: BW - FRAME - TRAY_W, y: Y1 - h, w: TRAY_W, h };
+  return { x: FRAME, y: Y0, w: TRAY_W, h };
 }
 
 export function offPos(color: Color, index: number, variant: Variant = 'long'): { x: number; y: number } {

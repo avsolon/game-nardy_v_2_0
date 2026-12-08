@@ -2,7 +2,7 @@ import type { BoardState, CheckerId, Color, GameAction, GameState, Move, Variant
 import { variantConfig } from './variantConfig';
 
 // Point 1 is the lower-left point; point 13 is the upper-right point.
-export const HEAD: Record<Color, number> = { white: 11, black: 23 };
+export const HEAD: Record<Color, number> = { white: 23, black: 11 };
 
 export const opponent = (c: Color): Color => (c === 'white' ? 'black' : 'white');
 export const colorOf = (id: CheckerId): Color => (id[0] === 'w' ? 'white' : 'black');
