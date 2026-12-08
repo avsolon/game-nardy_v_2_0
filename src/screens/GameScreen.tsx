@@ -316,7 +316,7 @@ export default function GameScreen({ config, portrait, onExit, onRestart }: Prop
       sfx.unlock();
       if (selected !== null) {
         const option =
-          selectedOptions.find((move) => move.to === abs && move.kind === 'sum') ?? selectedOptions.find((move) => move.to === abs);
+          selectedOptions.find((move) => move.to === abs && move.kind === 'die') ?? selectedOptions.find((move) => move.to === abs);
         if (option) return doMoves(option.moves);
         if (abs === selected) {
           setSelected(null);
@@ -339,7 +339,7 @@ export default function GameScreen({ config, portrait, onExit, onRestart }: Prop
       if (!humanTurn || color !== state.turn) return;
       if (selected !== null) {
         const option =
-          selectedOptions.find((move) => move.to === 'off' && move.kind === 'sum') ?? selectedOptions.find((move) => move.to === 'off');
+          selectedOptions.find((move) => move.to === 'off' && move.kind === 'die') ?? selectedOptions.find((move) => move.to === 'off');
         if (option) return doMoves(option.moves);
       }
     },
